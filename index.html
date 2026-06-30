@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트 번호 뽑기 시스템</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome (아이콘용) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background: radial-gradient(circle at center, #1e293b, #0f172a);
+        }
+        /* 공 숫자 스타일링 */
+        .number-ball {
+            background: radial-gradient(circle at 30% 30%, #34d399, #059669);
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.4), 0 10px 15px -3px rgba(0,0,0,0.3);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.6);
+        }
+        /* 굴러가는 애니메이션 */
+        @keyframes roll {
+            0% { transform: translateY(-50px) rotate(-180deg); opacity: 0; }
+            100% { transform: translateY(0) rotate(0); opacity: 1; }
+        }
+        .roll-animation {
+            animation: roll 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex items-center justify-center p-4 sm:p-6 overflow-x-hidden">
+
+    <div class="w-full max-w-2xl bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col gap-6">
+        
+        <!-- 헤더 영역 -->
+        <div class="text-center border-b border-slate-800 pb-5">
+            <h1 class="text-3xl sm:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300 flex items-center justify-center gap-3">
+                <i class="fa-solid fa-dice"></i> 스마트 번호 뽑기
+            </h1>
+            <p class="text-slate-400 text-sm mt-2">범위를 설정하고 무작위 번호를 공정하게 추출해 보세요!</p>
+        </div>
+
+        <!-- 설정 영역 (Input Manager) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-950/50 p-4 rounded-2xl border border-slate-800/60">
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">시작 번호 (Min)</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500 text-sm">From</span>
+                    <input type="number" id="minInput" value="1" min="0" max="9999" class="w-full pl-12 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-center font-bold text-lg text-emerald-400">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">끝 번호 (Max)</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500 text-sm">To</span>
+                    <input type="number" id="maxInput" value="30" min="1" max="9999" class="w-full pl-9 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-center font-bold text-lg text-emerald-400">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">뽑을 개수 (Count)</label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-500 text-sm">Qty</span>
+                    <input type="number" id="countInput" value="1" min="1" max="100" class="w-full pl-10 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-center font-bold text-lg text-emerald-400">
+                </div>
+            </div>
+        </div>
+
+        <!-- 옵션 설정 -->
+        <div class="flex flex-wrap items-center justify-between gap-3 px-1 text-sm text-slate-300">
+            <label class="flex items-center gap-2 cursor-pointer group">
+                <input type="checkbox" id="noDuplicateCheckbox" checked class="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-500 border-slate-700 bg-slate-900 accent-emerald-500">
+                <span class="group-hover:text-emerald-400 transition-colors">이미 뽑힌 번호 제외 (중복 방지)</span>
+            </label>
+            <div id="poolStatus" class="text-xs bg-slate-800 px-3 py-1.5 rounded-full text-slate-400 font-semibold border border-slate-700/50">
+                남은 숫자: <span id="remainingCount" class="text-emerald-400 font-bold">30</span>개
+            </div>
+        </div>
+
+        <!-- 경고 피드백 영역 -->
+        <div id="alertBox" class="hidden bg-rose-950/40 border border-rose-800 text-rose-300 px-4 py-3 rounded-xl flex items-center gap-3 text-sm">
+            <i class="fa-solid fa-triangle-exclamation text-rose-400 text-lg"></i>
+            <span id="alertMessage"></span>
+        </div>
+
+        <!-- 메인 디스플레이 영역 (Display Controller) -->
+        <div class="flex-1 min-h-[180px] bg-slate-950 border border-slate-850 rounded-3xl p-6 flex flex-col items-center justify-center relative overflow-hidden">
+            <!-- 배경 데코레이션 그라데이션 -->
+            <div class="absolute w-40 h-40 rounded-full bg-emerald-500/10 blur-3xl -top-10 -left-10 pointer-events-none"></div>
+            <div class="absolute w-40 h-40 rounded-full bg-teal-500/10 blur-3xl -bottom-10 -right-10 pointer-events-none"></div>
+
+            <!-- 대기 상태 가이드 문구 -->
+            <div id="placeholderText" class="text-center">
+                <div class="text-slate-600 text-5xl mb-3"><i class="fa-solid fa-fingerprint animate-pulse"></i></div>
+                <p class="text-slate-500 font-medium">아래의 [번호 뽑기] 버튼을 누르세요</p>
+            </div>
+
+            <!-- 번호 공이 그려질 컨테이너 -->
+            <div id="ballContainer" class="flex flex-wrap justify-center gap-4 w-full max-h-[300px] overflow-y-auto p-2"></div>
+        </div>
+
+        <!-- 조작 버튼 영역 -->
+        <div class="grid grid-cols-4 gap-4">
+            <button id="resetBtn" class="col-span-1 py-4 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold rounded-2xl border border-slate-700 transition duration-150 flex flex-col items-center justify-center gap-1">
+                <i class="fa-solid fa-rotate-left text-lg"></i>
+                <span class="text-xs">리셋</span>
+            </button>
+            <button id="pickBtn" class="col-span-3 py-4 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-98 text-slate-950 font-extrabold text-xl rounded-2xl shadow-lg shadow-emerald-500/20 transition duration-150 flex items-center justify-center gap-2">
+                <i class="fa-solid fa-bolt-lightning text-lg"></i> 번호 뽑기
+            </button>
+        </div>
+
+        <!-- 지난 추첨 기록 영역 (History Tracker) -->
+        <div class="border-t border-slate-800/80 pt-5">
+            <div class="flex items-center justify-between mb-3 text-sm">
+                <span class="font-bold text-slate-300 flex items-center gap-1.5">
+                    <i class="fa-solid fa-clock-rotate-left text-slate-500"></i> 누적 뽑힌 번호 목록
+                </span>
+                <button id="clearHistoryBtn" class="text-xs text-slate-500 hover:text-rose-400 transition-colors">기록 비우기</button>
+            </div>
+            <div id="historyContainer" class="min-h-[50px] bg-slate-950/30 border border-slate-900 rounded-xl p-3 flex flex-wrap gap-2 text-sm text-slate-400">
+                <span class="text-slate-600 italic text-xs">아직 뽑은 번호가 없습니다.</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 로직 처리용 JavaScript 코드 -->
+    <script>
+        // --- 1. 상태 변수 정의 (Data Structure) ---
+        let totalPool = [];       // 현재 선택 가능한 전체 숫자들 리스트
+        let pickedList = [];      // 지금까지 뽑혀 나간 숫자 기록
+        let isRolling = false;    // 애니메이션이 진행 중인지 여부
+
+        // DOM 요소 가져오기
+        const minInput = document.getElementById('minInput');
+        const maxInput = document.getElementById('maxInput');
+        const countInput = document.getElementById('countInput');
+        const noDuplicateCheckbox = document.getElementById('noDuplicateCheckbox');
+        const poolStatus = document.getElementById('poolStatus');
+        const remainingCountSpan = document.getElementById('remainingCount');
+        
+        const alertBox = document.getElementById('alertBox');
+        const alertMessage = document.getElementById('alertMessage');
+        
+        const placeholderText = document.getElementById('placeholderText');
+        const ballContainer = document.getElementById('ballContainer');
+        const historyContainer = document.getElementById('historyContainer');
+        
+        const pickBtn = document.getElementById('pickBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+        // --- 2. 초기 세팅 및 상태 갱신 함수 ---
+        function initPool() {
+            const min = parseInt(minInput.value);
+            const max = parseInt(maxInput.value);
+
+            // 예외 1: 입력값 타입 확인 및 유효성 검사
+            if (isNaN(min) || isNaN(max)) {
+                showAlert("시작 번호와 끝 번호는 유효한 숫자여야 합니다.");
+                return false;
+            }
+            if (min > max) {
+                showAlert("시작 번호는 끝 번호보다 작거나 같아야 합니다.");
+                return false;
+            }
+            if (max - min + 1 > 5000) {
+                showAlert("성능을 위해 한 번에 최대 5,000개 이내의 범위만 지정 가능합니다.");
+                return false;
+            }
+
+            hideAlert();
+            
+            // 기존 풀 재생성
+            totalPool = [];
+            for (let i = min; i <= max; i++) {
+                // 중복 방지 상태일 경우 이미 뽑힌 번호는 풀에 넣지 않음
+                if (!noDuplicateCheckbox.checked || !pickedList.includes(i)) {
+                    totalPool.push(i);
+                }
+            }
+            updatePoolStatusUI();
+            return true;
+        }
+
+        function updatePoolStatusUI() {
+            if (noDuplicateCheckbox.checked) {
+                poolStatus.classList.remove('opacity-0');
+                remainingCountSpan.textContent = totalPool.length;
+            } else {
+                poolStatus.classList.add('opacity-0');
+            }
+        }
+
+        // --- 3. 알림창 제어 (Error Handling) ---
+        function showAlert(msg) {
+            alertMessage.textContent = msg;
+            alertBox.classList.remove('hidden');
+        }
+
+        function hideAlert() {
+            alertBox.classList.add('hidden');
+        }
+
+        // --- 4. 번호 뽑기 핵심 로직 (Random Picking Engine) ---
+        function pickNumbers() {
+            if (isRolling) return; // 이미 번호를 돌리는 중이라면 클릭 잠금
+
+            const count = parseInt(countInput.value);
+            
+            // 입력값 유효성 사전 검사
+            if (isNaN(count) || count < 1) {
+                showAlert("뽑을 개수는 최소 1개 이상이어야 합니다.");
+                return;
+            }
+
+            // 실시간 상태 업데이트
+            if (!initPool()) return;
+
+            if (totalPool.length === 0) {
+                showAlert("더 이상 뽑을 수 있는 번호가 없습니다! 리셋을 진행해 주세요.");
+                return;
+            }
+
+            if (noDuplicateCheckbox.checked && count > totalPool.length) {
+                showAlert(`남은 번호는 ${totalPool.length}개인데, ${count}개를 뽑을 수 없습니다. 뽑는 개수를 줄이거나 중복 제외를 해제해 주세요.`);
+                return;
+            }
+
+            hideAlert();
+            isRolling = true;
+            placeholderText.classList.add('hidden');
+            ballContainer.innerHTML = ''; // 이전 뽑기 결과 지우기
+
+            // 1) 셔플 및 숫자 무작위 선택
+            const selectedThisTurn = [];
+            const tempPool = [...totalPool];
+
+            for (let i = 0; i < count; i++) {
+                const randomIndex = Math.floor(Math.random() * tempPool.length);
+                const chosen = tempPool.splice(randomIndex, 1)[0];
+                selectedThisTurn.push(chosen);
+                
+                // 중복 방지 설정 시 마스터 리스트에 추가
+                if (noDuplicateCheckbox.checked) {
+                    pickedList.push(chosen);
+                    // 실제 리스트에서도 삭제하여 즉시 차단
+                    const masterIdx = totalPool.indexOf(chosen);
+                    if (masterIdx > -1) totalPool.splice(masterIdx, 1);
+                }
+            }
+
+            // 보기 편하게 정렬
+            selectedThisTurn.sort((a, b) => a - b);
+
+            // 2) 연출 효과 구현 (롤링 애니메이션 후 결과 출력)
+            let rollIntervals = [];
+            const rollDuration = 800; // 0.8초 동안 숫자가 변함
+            const ballElements = [];
+
+            // 공 껍데기들 먼저 채워두기
+            selectedThisTurn.forEach(() => {
+                const ball = document.createElement('div');
+                ball.className = "number-ball w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center text-white text-xl sm:text-2xl font-black transition-all";
+                ball.textContent = "?";
+                ballContainer.appendChild(ball);
+                ballElements.push(ball);
+            });
+
+            // 숫자 와리가리 연출 시작
+            ballElements.forEach((ball, idx) => {
+                const interval = setInterval(() => {
+                    const min = parseInt(minInput.value);
+                    const max = parseInt(maxInput.value);
+                    ball.textContent = Math.floor(Math.random() * (max - min + 1)) + min;
+                }, 50 + (idx * 20)); // 약간씩 타이밍 어긋나게 해서 리드미컬함 주기
+                rollIntervals.push(interval);
+            });
+
+            // 지정 시간 뒤 멈추고 정답 공개
+            setTimeout(() => {
+                rollIntervals.forEach(interval => clearInterval(interval));
+                
+                ballElements.forEach((ball, idx) => {
+                    ball.textContent = selectedThisTurn[idx];
+                    ball.classList.add('roll-animation');
+                });
+
+                // 누적 기록 시스템 업데이트
+                updateHistoryUI(selectedThisTurn);
+                updatePoolStatusUI();
+                isRolling = false;
+            }, rollDuration);
+        }
+
+        // --- 5. 누적 기록 갱신 (History Manager) ---
+        function updateHistoryUI(newNumbers) {
+            // "아직 뽑은 번호가 없습니다" 안내 텍스트 삭제
+            if (pickedList.length > 0) {
+                historyContainer.innerHTML = '';
+            }
+
+            // 정렬된 누적 리스트 생성
+            const uniqueHistory = [...new Set(pickedList)].sort((a, b) => a - b);
+            
+            if (uniqueHistory.length === 0) {
+                historyContainer.innerHTML = '<span class="text-slate-600 italic text-xs">아직 뽑은 번호가 없습니다.</span>';
+                return;
+            }
+
+            uniqueHistory.forEach(num => {
+                const chip = document.createElement('span');
+                chip.className = "px-3 py-1 bg-slate-800 text-emerald-400 font-bold rounded-lg border border-slate-700/60 shadow-sm text-sm";
+                // 이번 턴에 갓 뽑힌 따끈한 번호는 강조 표시
+                if (newNumbers && newNumbers.includes(num)) {
+                    chip.className = "px-3 py-1 bg-emerald-500/20 text-emerald-300 font-bold rounded-lg border border-emerald-500/50 shadow-sm text-sm animate-pulse";
+                }
+                chip.textContent = num;
+                historyContainer.appendChild(chip);
+            });
+        }
+
+        // --- 6. 전체 리셋 및 보정 기능 ---
+        function resetApp() {
+            if (isRolling) return;
+            pickedList = [];
+            ballContainer.innerHTML = '';
+            placeholderText.classList.remove('hidden');
+            hideAlert();
+            initPool();
+            updateHistoryUI([]);
+        }
+
+        // 입력창 값 변할 때 실시간 풀(Pool) 카운트 갱신 기능
+        function handleInputChange() {
+            initPool();
+        }
+
+        // --- 7. 이벤트 리스너 등록 ---
+        pickBtn.addEventListener('click', pickNumbers);
+        resetBtn.addEventListener('click', resetApp);
+        
+        clearHistoryBtn.addEventListener('click', () => {
+            if (confirm("정말로 모든 누적 뽑기 데이터를 지우시겠습니까?")) {
+                pickedList = [];
+                updateHistoryUI([]);
+                initPool();
+            }
+        });
+
+        // 사용성 향상: 엔터키를 쳤을 때 번호 뽑기 실행
+        [minInput, maxInput, countInput].forEach(input => {
+            input.addEventListener('change', handleInputChange);
+            input.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    pickNumbers();
+                }
+            });
+        });
+
+        noDuplicateCheckbox.addEventListener('change', () => {
+            if (!noDuplicateCheckbox.checked) {
+                // 중복 방지 풀었다면 누적 제외 목록 상관없이 전체 풀 가동
+                initPool();
+            } else {
+                // 다시 켰다면 누적 기록을 제외한 실제 주머니로 갱신
+                initPool();
+            }
+        });
+
+        // 앱이 처음 로드될 때 실행
+        window.onload = function() {
+            initPool();
+        };
+    </script>
+</body>
+</html>
